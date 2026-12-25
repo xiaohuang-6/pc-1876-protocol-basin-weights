@@ -10,9 +10,12 @@ bin16_fire_rand_p65: n=2046 K=1947 Chao1=28759.99 Neff_c=17147.83 rel_diff_E=-2.
 bin16_fire_rand_p68: n=4096 K=3323 c_max=18 Chao1=17954.90 Neff_c=4620.69 rel_diff_E=-7.31% log10_pmax_K=-11.17
 bin16_fire_rand_p68_amorphous: n=3538 K=2935 c_max=18 rel_diff_E=-6.30%
 bin16_fire_rand_p70: n=2048 K=1704 Chao1=9654.23 Neff_c=3516.99 rel_diff_E=-5.04%
+bin16_p68_halves: first=0.4121(C=0.2124) second=0.3515(C=0.2017) rand=0.3582+/-0.0409(C=0.2045)
+bin16_cov_matched_p65: C=0.0875 p65=0.596+/-0.131(-2.92%) p68_m560=0.631+/-0.164(-2.09%) p70_m380=0.763+/-0.181(-1.45%)
+bin16_cov_matched_p70: C=0.2715 p70=0.364+/-0.060(-5.04%) p68_m3480=0.279+/-0.013(-6.72%)
 bin16_protocols_p68: wE_fire_rand=3.485662e-03 wE_rk4=3.472326e-03 wE_hs=3.177758e-03 wE_soft=3.295940e-03
 bin16_fire_vs_rk4_matched: 116/1024
-tamper_tests: 9/9 rejected
+tamper_tests: 10/10 rejected
   PASS (gz_byte_flip)
   PASS (manifest_raw_sha256)
   PASS (coord_energy_mismatch)
@@ -22,4 +25,5 @@ tamper_tests: 9/9 rejected
   PASS (q6_mismatch)
   PASS (summary_K_obs_mismatch)
   PASS (step_conv_mismatch)
+  PASS (density_coverage_mismatch)
 VERDICT: PASS

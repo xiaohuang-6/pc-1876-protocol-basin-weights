@@ -4,13 +4,13 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 5561,
-      "sha256": "893fed0ac4c32451fead6484e2cca9f4ac3c5169e50fb318262db1aec0e48308"
+      "bytes": 6424,
+      "sha256": "9902ab19401ca86be786be46ce8cc597e431030bd0b1f4832fd6c297a0abcdc7"
     },
     {
       "path": "check_output.txt",
-      "bytes": 1492,
-      "sha256": "4925f02426c90635600156dce8025bd1ee0ae3b61771ea7fcb9963229322dd28"
+      "bytes": 1835,
+      "sha256": "9316ef7ed0e123fb85ff2ed68e7076fdae446cb862b6c668c53bfd43f17c7ed4"
     },
     {
       "path": "data/bin16_fire_hs_p68.json.gz",
@@ -189,23 +189,23 @@
     },
     {
       "path": "log.md",
-      "bytes": 3275,
-      "sha256": "9c7104f1ef394a2213110f66edea278cbf61ab49f26d2b7dca13383900802c6e"
+      "bytes": 4689,
+      "sha256": "ad6bc9c558d76d07b689b14426457da8f2f1990bc4ed5036c605d720a365ea9f"
     },
     {
       "path": "proof.md",
-      "bytes": 25899,
-      "sha256": "e7c9bb6316dab6c71f497959719327b6e23fd404688ea134fcb9de8561c1942e"
+      "bytes": 29855,
+      "sha256": "9b0261dd4ee5e10a8264314d7c2cc63a4b8bc7e7ac13b011bf4f50d90729813f"
     },
     {
       "path": "summary.json",
-      "bytes": 110559,
-      "sha256": "0837088bf5e5bbcdcc8a4feeee977ae5d148721757cfc8c81197dd1e5fa920ad"
+      "bytes": 116166,
+      "sha256": "3632ab19889921d10ea4ff4ea93916381a9a9066bb9c0b2a23d293ec66ab426e"
     },
     {
       "path": "verify.py",
-      "bytes": 30259,
-      "sha256": "9b363e437ba57051c135aba374f6a05c2c66cf0f648b157e4b6cb2e845671d46"
+      "bytes": 39295,
+      "sha256": "6bfc8c9550411f57350f5773cdf99a8f0de263f5f5b0c1ef98479e8c3e7679ac"
     },
     {
       "path": "verify.sh",

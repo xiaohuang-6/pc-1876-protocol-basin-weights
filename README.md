@@ -19,7 +19,7 @@ Self-contained, machine-verified **partial result** for Physics Commons problem 
 
 3. **Amorphous 3D 50:50 Binary `1.4:1` Control (`N = 16`, `13,312` runs, `13,308` collectively jammed):**
    - `bin16_fire_rand_p68` (`4096/4096` jammed): `K = 3,323`, `c_max = 18` (`log10 p_max <= -11.17` vs uniform on `K_obs`, `-23.2` vs `Chao1 = 17,955`), `N_eff,coll = 4,621`, `E_w - E_eq = -7.31%` (strictly amorphous `f_xtal_7 = 0, Q6 < 0.20`, `n = 3,538`: **`-6.30%`**).
-   - Equal-`n` (`2048`) density trend toward jamming (`phi = 0.70 -> 0.68 -> 0.65`): `N_eff,coll / Chao1` rises `0.364 -> 0.412 -> 0.596` while `|E_w - E_eq| / E_eq` shrinks `5.04% -> 5.05% -> 2.92%`.
+   - **Withdrawn equal-$n$ overcompression trend (coverage-matched audit):** The earlier equal-$n$ (`2048`) density trend (`N_eff,coll / Chao1 = 0.364 -> 0.412 -> 0.596`, `|E_w - E_eq| / E_eq = 5.04% -> 5.05% -> 2.92%`) and its reading as consistent with equal weighting at unjamming are **withdrawn**. At fixed `phi = 0.68`, `[:2048]` gives ratio `0.412` (`C_GT = 0.2124`) while `[2048:]` gives `0.352` (`C_GT = 0.2017`; random `2048` mean `0.358 ± 0.041`), and `n = 4096` gives `0.257` (`C_GT = 0.2937`). Subsampling `phi = 0.68` (`m = 560`) and `0.70` (`m = 380`) to match `phi = 0.65`'s coverage (`C_GT = 0.0875`) gives ratios `0.631 ± 0.164` and `0.763 ± 0.181` vs `0.596 ± 0.131`, and energy shifts `-2.09% ± 0.46%` and `-1.45% ± 0.38%` vs `-2.92% ± 0.40%` (disappearing; matched `C_GT ≈ 0.271` between `0.68` and `0.70` also shows no such trend). Only the unbiased effective state count `N_eff,coll` clearly grows as `phi` drops (`3,517 ± 352 -> 4,621 ± 379 -> 17,148 ± 2,772`).
    - Protocol shifts at `phi = 0.68`: `fire_rand` vs `fire_hs` (`t_Welch = +9.75`, `-8.8%` in `E_w`), `fire_rand` vs `fire_soft` (`t_Welch = +5.85`, `-5.4%`), `fire_rand` vs `rk4_rand` (`t_Welch = +0.29` despite only `11.3%` matched-seed basin agreement).
 
 ## Reproducibility
@@ -30,12 +30,12 @@ Requires only Python 3 standard library:
 PYTHONDONTWRITEBYTECODE=1 sh verify.sh
 ```
 
-Produces byte-identical output matching [`check_output.txt`](check_output.txt) (SHA-256 `4925f02426c90635600156dce8025bd1ee0ae3b61771ea7fcb9963229322dd28`), independently recomputes all `18,816` configurations from raw `(coords, L)`, verifies `112` `Q6/Q4` calculations and `20` Gaussian-elimination `rank(R)` checks, rejects `9/9` fail-closed tamper tests, and ends with `VERDICT: PASS`.
+Produces byte-identical output matching [`check_output.txt`](check_output.txt) (SHA-256 `9316ef7ed0e123fb85ff2ed68e7076fdae446cb862b6c668c53bfd43f17c7ed4`), independently recomputes all `18,816` configurations from raw `(coords, L)`, verifies `112` `Q6/Q4` calculations, `20` Gaussian-elimination `rank(R)` checks, and coverage-matched `bin16` density subsampling (`1,000` draws), rejects `10/10` fail-closed tamper tests, and ends with `VERDICT: PASS`.
 
 ## Repository Contents
 
 - [`proof.md`](proof.md) — Full technical audit, model definitions, protocol tables, literature verification, and explicit limitations.
-- [`verify.py`](verify.py) / [`verify.sh`](verify.sh) — Pure-stdlib verifier and 9 tamper tests.
+- [`verify.py`](verify.py) / [`verify.sh`](verify.sh) — Pure-stdlib verifier and 10 tamper tests.
 - [`check_output.txt`](check_output.txt) — Canonical deterministic verifier output.
 - [`summary.json`](summary.json) — Machine-readable summary of all audited metrics and statistical tests.
 - [`log.md`](log.md) — Chronological audit, repair, run, and verification log.

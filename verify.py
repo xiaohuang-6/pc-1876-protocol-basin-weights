@@ -17,7 +17,7 @@ Validates:
   5. Exact rattler-free backbone distance clustering, basin-weight statistics,
      matched-seed agreement (including mono24 Euler step-size convergence), and
      cross-protocol contingency G-statistic verified against summary.json.
-  6. Nine fail-closed in-memory tamper tests (every one must be rejected).
+  6. Ten fail-closed in-memory tamper tests (every one must be rejected).
 """
 
 import copy
@@ -26,6 +26,7 @@ import hashlib
 import json
 import math
 import pathlib
+import random
 import statistics as st
 import sys
 from collections import Counter, defaultdict
@@ -409,6 +410,178 @@ def check_step_conv(m_eo, m_es, m_rk, exp_sc):
         raise ValueError(f"mono24 step convergence mismatch: {(c1, c2, c3)} vs {exp_sc}")
 
 
+def prep_clustered_jammed(reps, fps):
+    jrs = [r for r in reps if r["collectively_jammed"] == 1]
+    jfps = [fps[i] for i, r in enumerate(reps) if r["collectively_jammed"] == 1]
+    gs = cluster_by_fp(jrs, jfps)
+    cid = [0] * len(jrs)
+    for gi, g in enumerate(gs):
+        for idx in g:
+            cid[idx] = gi
+    energies = [r["energy_over_Nd"] for r in jrs]
+    return cid, energies
+
+
+def slice_coverage_stats(indices, cid, energies):
+    n = len(indices)
+    cnt = Counter(cid[i] for i in indices)
+    K = len(cnt)
+    fc = Counter(cnt.values())
+    f1, f2 = fc[1], fc[2]
+    c_gt = 1.0 - f1 / n
+    chao1 = K + f1 * f1 / (2.0 * f2) if f2 > 0 else None
+    pairs = sum(c * (c - 1) // 2 for c in cnt.values())
+    neff_c = (n * (n - 1) / 2.0 / pairs) if pairs > 0 else None
+    ratio = (neff_c / chao1) if (neff_c is not None and chao1 is not None) else None
+    cl_sum = {}
+    cl_cnt = {}
+    w_sum = 0.0
+    for i in indices:
+        c = cid[i]
+        e = energies[i]
+        w_sum += e
+        cl_sum[c] = cl_sum.get(c, 0.0) + e
+        cl_cnt[c] = cl_cnt.get(c, 0) + 1
+    w_E = w_sum / n
+    eq_E = sum(cl_sum[c] / cl_cnt[c] for c in cl_sum) / K
+    rel_E_pct = 100.0 * (w_E - eq_E) / eq_E
+    return {
+        "n": n, "K_obs": K, "f1": f1, "f2": f2, "c_max": max(cnt.values()),
+        "C_GT": c_gt, "chao1_lb": chao1, "neff_collision": neff_c,
+        "neff_over_chao1": ratio, "w_mean_E": w_E, "eq_mean_E": eq_E,
+        "rel_diff_E_pct": rel_E_pct,
+    }
+
+
+def loo_jackknife_se(cid, energies):
+    n = len(cid)
+    cnt = Counter(cid)
+    K = len(cnt)
+    fc = Counter(cnt.values())
+    f1, f2 = fc[1], fc[2]
+    pairs = sum(c * (c - 1) // 2 for c in cnt.values())
+    w_sum = sum(energies)
+    cl_e = {}
+    for i in range(n):
+        cl_e[cid[i]] = cl_e.get(cid[i], 0.0) + energies[i]
+    for c in cl_e:
+        cl_e[c] /= cnt[c]
+    eq_sum = sum(cl_e.values())
+    denom_loo = (n - 1) * (n - 2) / 2.0
+    l_cgt, l_chao, l_neff, l_rat, l_rel = [], [], [], [], []
+    for i in range(n):
+        c = cid[i]
+        k = cnt[c]
+        Ki = K - (1 if k == 1 else 0)
+        f1i = f1 + (-1 if k == 1 else (1 if k == 2 else 0))
+        f2i = f2 + (-1 if k == 2 else (1 if k == 3 else 0))
+        pi = pairs - (k - 1)
+        ch_i = Ki + f1i * f1i / (2.0 * f2i)
+        ne_i = denom_loo / pi
+        we_i = (w_sum - energies[i]) / (n - 1)
+        eq_i = (eq_sum - (cl_e[c] if k == 1 else 0.0)) / Ki
+        l_cgt.append(1.0 - f1i / (n - 1))
+        l_chao.append(ch_i)
+        l_neff.append(ne_i)
+        l_rat.append(ne_i / ch_i)
+        l_rel.append(100.0 * (we_i - eq_i) / eq_i)
+    def jse(arr):
+        m = sum(arr) / n
+        return math.sqrt((n - 1) / n * sum((x - m) ** 2 for x in arr))
+    return {
+        "C_GT_se": jse(l_cgt),
+        "chao1_se": jse(l_chao),
+        "neff_collision_se": jse(l_neff),
+        "neff_over_chao1_se": jse(l_rat),
+        "rel_diff_E_pct_se": jse(l_rel),
+    }
+
+
+def subsample_coverage_summary(cid, energies, m, n_draws, rng):
+    n = len(cid)
+    c_gts, ratios, rel_es, chao1s, neffs = [], [], [], [], []
+    for _ in range(n_draws):
+        idx = rng.sample(range(n), m)
+        st_m = slice_coverage_stats(idx, cid, energies)
+        c_gts.append(st_m["C_GT"])
+        rel_es.append(st_m["rel_diff_E_pct"])
+        if st_m["neff_over_chao1"] is not None:
+            ratios.append(st_m["neff_over_chao1"])
+            chao1s.append(st_m["chao1_lb"])
+            neffs.append(st_m["neff_collision"])
+    return {
+        "m": m,
+        "n_draws": n_draws,
+        "valid_ratio_draws": len(ratios),
+        "C_GT_mean": st.mean(c_gts),
+        "C_GT_sd": st.stdev(c_gts),
+        "chao1_mean": st.mean(chao1s),
+        "neff_collision_mean": st.mean(neffs),
+        "neff_over_chao1_mean": st.mean(ratios),
+        "neff_over_chao1_sd": st.stdev(ratios),
+        "rel_diff_E_pct_mean": st.mean(rel_es),
+        "rel_diff_E_pct_sd": st.stdev(rel_es),
+    }
+
+
+def compute_density_coverage_audit(cached_reps, cached_fps, rng_seed=187601, n_draws=1000):
+    c65, e65 = prep_clustered_jammed(cached_reps["bin16_fire_rand_p65"], cached_fps["bin16_fire_rand_p65"])
+    c68, e68 = prep_clustered_jammed(cached_reps["bin16_fire_rand_p68"], cached_fps["bin16_fire_rand_p68"])
+    c70, e70 = prep_clustered_jammed(cached_reps["bin16_fire_rand_p70"], cached_fps["bin16_fire_rand_p70"])
+    rng = random.Random(rng_seed)
+    return {
+        "status": "withdrawn_equal_n_overcompression_trend",
+        "rng_seed": rng_seed,
+        "n_draws": n_draws,
+        "full_with_loo_jackknife_se": {
+            "bin16_fire_rand_p65": {
+                **slice_coverage_stats(list(range(len(c65))), c65, e65),
+                **loo_jackknife_se(c65, e65),
+                "cv_E": st.stdev(e65) / st.mean(e65),
+            },
+            "bin16_fire_rand_p68": {
+                **slice_coverage_stats(list(range(len(c68))), c68, e68),
+                **loo_jackknife_se(c68, e68),
+                "cv_E": st.stdev(e68) / st.mean(e68),
+            },
+            "bin16_fire_rand_p70": {
+                **slice_coverage_stats(list(range(len(c70))), c70, e70),
+                **loo_jackknife_se(c70, e70),
+                "cv_E": st.stdev(e70) / st.mean(e70),
+            },
+        },
+        "p68_split_halves": {
+            "first_2048": slice_coverage_stats(list(range(2048)), c68, e68),
+            "second_2048": slice_coverage_stats(list(range(2048, len(c68))), c68, e68),
+            "random_2048": subsample_coverage_summary(c68, e68, 2048, n_draws, rng),
+        },
+        "coverage_matched_to_p65": {
+            "target_C_GT": slice_coverage_stats(list(range(len(c65))), c65, e65)["C_GT"],
+            "bin16_fire_rand_p68_m560": subsample_coverage_summary(c68, e68, 560, n_draws, rng),
+            "bin16_fire_rand_p70_m380": subsample_coverage_summary(c70, e70, 380, n_draws, rng),
+        },
+        "coverage_matched_to_p70": {
+            "target_C_GT": slice_coverage_stats(list(range(len(c70))), c70, e70)["C_GT"],
+            "bin16_fire_rand_p68_m3480": subsample_coverage_summary(c68, e68, 3480, n_draws, rng),
+        },
+    }
+
+
+def check_nested_close(got, exp, ctx="", tol=1e-9):
+    if isinstance(exp, dict):
+        if not isinstance(got, dict) or set(got.keys()) != set(exp.keys()):
+            raise ValueError(f"coverage audit keys mismatch at {ctx}")
+        for k in exp:
+            check_nested_close(got[k], exp[k], f"{ctx}.{k}", tol=tol)
+    elif isinstance(exp, float):
+        scale = max(1.0, abs(exp))
+        if abs(got - exp) > tol * scale:
+            raise ValueError(f"coverage audit mismatch at {ctx}: {got} vs {exp}")
+    else:
+        if got != exp:
+            raise ValueError(f"coverage audit mismatch at {ctx}: {got} vs {exp}")
+
+
 def verify_all(summary: dict):
     manifest = load_manifest()
     check_manifest(manifest)
@@ -568,10 +741,15 @@ def verify_all(summary: dict):
     if abs(g_stat - exp_g) > 1e-8:
         raise ValueError(f"mono24 contingency G mismatch: {g_stat} vs {exp_g}")
 
-    return manifest, total_rep, total_jam, q6_checked, rank_checked, cached_reps, cached_fps, (m_eo, m_es, m_rk)
+    # Coverage-matching & split-half audit for bin16 density series
+    exp_cov = summary["protocol_tests"]["bin16_density_coverage_audit"]
+    got_cov = compute_density_coverage_audit(cached_reps, cached_fps, exp_cov["rng_seed"], exp_cov["n_draws"])
+    check_nested_close(got_cov, exp_cov, "bin16_density_coverage_audit", tol=1e-9)
+
+    return manifest, total_rep, total_jam, q6_checked, rank_checked, cached_reps, cached_fps, (m_eo, m_es, m_rk), got_cov
 
 
-def run_tamper_tests(manifest, summary, cached_reps, cached_fps, step_maps):
+def run_tamper_tests(manifest, summary, cached_reps, cached_fps, step_maps, got_cov):
     def expect_fail(name, fn):
         try:
             fn()
@@ -626,13 +804,18 @@ def run_tamper_tests(manifest, summary, cached_reps, cached_fps, step_maps):
     sc_bad["euler_orig_vs_rk4"] += 1
     results.append(expect_fail("step_conv_mismatch", lambda: check_step_conv(step_maps[0], step_maps[1], step_maps[2], sc_bad)))
 
+    # 10. Perturb coverage-matched ratio mean in bin16 density audit
+    cov_bad = copy.deepcopy(summary["protocol_tests"]["bin16_density_coverage_audit"])
+    cov_bad["coverage_matched_to_p65"]["bin16_fire_rand_p68_m560"]["neff_over_chao1_mean"] += 0.05
+    results.append(expect_fail("density_coverage_mismatch", lambda: check_nested_close(got_cov, cov_bad, "bin16_density_coverage_audit")))
+
     return results
 
 
 def main():
     summary = json.loads((ROOT / "summary.json").read_text(encoding="utf-8"))
-    manifest, tot_rep, tot_jam, q6_chk, rk_chk, cached_reps, cached_fps, step_maps = verify_all(summary)
-    tampers = run_tamper_tests(manifest, summary, cached_reps, cached_fps, step_maps)
+    manifest, tot_rep, tot_jam, q6_chk, rk_chk, cached_reps, cached_fps, step_maps, got_cov = verify_all(summary)
+    tampers = run_tamper_tests(manifest, summary, cached_reps, cached_fps, step_maps, got_cov)
 
     a = summary["archived_audit"]
     sc = summary["matched_seed_comparisons"]["mono24_step_convergence"]
@@ -657,6 +840,16 @@ def main():
     print(f"bin16_fire_rand_p68: n={b68['n']} K={b68['K_obs']} c_max={b68['c_max']} Chao1={b68['chao1_lb']:.2f} Neff_c={b68['neff_collision']:.2f} rel_diff_E={b68['rel_diff_E_pct']:+.2f}% log10_pmax_K={b68['log10_pmax_union_Kobs']:.2f}")
     print(f"bin16_fire_rand_p68_amorphous: n={b68a['n']} K={b68a['K_obs']} c_max={b68a['c_max']} rel_diff_E={b68a['rel_diff_E_pct']:+.2f}%")
     print(f"bin16_fire_rand_p70: n={b70['n']} K={b70['K_obs']} Chao1={b70['chao1_lb']:.2f} Neff_c={b70['neff_collision']:.2f} rel_diff_E={b70['rel_diff_E_pct']:+.2f}%")
+    h1 = got_cov["p68_split_halves"]["first_2048"]
+    h2 = got_cov["p68_split_halves"]["second_2048"]
+    hr = got_cov["p68_split_halves"]["random_2048"]
+    cf = got_cov["full_with_loo_jackknife_se"]
+    cm65_68 = got_cov["coverage_matched_to_p65"]["bin16_fire_rand_p68_m560"]
+    cm65_70 = got_cov["coverage_matched_to_p65"]["bin16_fire_rand_p70_m380"]
+    cm70_68 = got_cov["coverage_matched_to_p70"]["bin16_fire_rand_p68_m3480"]
+    print(f"bin16_p68_halves: first={h1['neff_over_chao1']:.4f}(C={h1['C_GT']:.4f}) second={h2['neff_over_chao1']:.4f}(C={h2['C_GT']:.4f}) rand={hr['neff_over_chao1_mean']:.4f}+/-{hr['neff_over_chao1_sd']:.4f}(C={hr['C_GT_mean']:.4f})")
+    print(f"bin16_cov_matched_p65: C={cf['bin16_fire_rand_p65']['C_GT']:.4f} p65={cf['bin16_fire_rand_p65']['neff_over_chao1']:.3f}+/-{cf['bin16_fire_rand_p65']['neff_over_chao1_se']:.3f}({cf['bin16_fire_rand_p65']['rel_diff_E_pct']:+.2f}%) p68_m560={cm65_68['neff_over_chao1_mean']:.3f}+/-{cm65_68['neff_over_chao1_sd']:.3f}({cm65_68['rel_diff_E_pct_mean']:+.2f}%) p70_m380={cm65_70['neff_over_chao1_mean']:.3f}+/-{cm65_70['neff_over_chao1_sd']:.3f}({cm65_70['rel_diff_E_pct_mean']:+.2f}%)")
+    print(f"bin16_cov_matched_p70: C={cf['bin16_fire_rand_p70']['C_GT']:.4f} p70={cf['bin16_fire_rand_p70']['neff_over_chao1']:.3f}+/-{cf['bin16_fire_rand_p70']['neff_over_chao1_se']:.3f}({cf['bin16_fire_rand_p70']['rel_diff_E_pct']:+.2f}%) p68_m3480={cm70_68['neff_over_chao1_mean']:.3f}+/-{cm70_68['neff_over_chao1_sd']:.3f}({cm70_68['rel_diff_E_pct_mean']:+.2f}%)")
     print(f"bin16_protocols_p68: wE_fire_rand={b68['w_mean_E']:.6e} wE_rk4={brk['w_mean_E']:.6e} wE_hs={bhs['w_mean_E']:.6e} wE_soft={bso['w_mean_E']:.6e}")
     print(f"bin16_fire_vs_rk4_matched: {summary['matched_seed_comparisons']['bin16_fire_vs_rk4_p68']['same_jam_basin']}/1024")
     print(f"tamper_tests: {len(tampers)}/{len(tampers)} rejected")
