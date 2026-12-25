@@ -1,0 +1,25 @@
+PC-1876 Independent Pure-Stdlib Verification
+manifest: 35 files, 12985241 gz bytes, 37769042 raw bytes
+archived_512: conv=[128,128,127,128] unjammed=[56,98,0,0] timeout_seed=1876002000102 grad_rms=7.554444e-06
+rattler_split_mono24: E=0.0017806498406 all_particle_clusters=3 -> backbone_clusters=1 (size 4)
+repaired_all: replicas=18816 converged=18816 collectively_jammed=17197 unjammed=1619 pos_e_nonjam=0
+exact_checks: coords_recomputed=18816 Q6_Q4_checked=112 Gauss_rankR_checked=20
+mono24_step_conv: euler_orig_vs_rk4=70/128 euler_orig_vs_esmall=77/128 esmall_vs_rk4=94/128
+mono24_contingency: G=71.790591 df=20 top1_counts={'euler_128': 24, 'rk4_128': 29, 'fire_512': 137, 'fire_hs_512': 208, 'rk4_hs_256': 97}
+bin16_fire_rand_p65: n=2046 K=1947 Chao1=28759.99 Neff_c=17147.83 rel_diff_E=-2.92%
+bin16_fire_rand_p68: n=4096 K=3323 c_max=18 Chao1=17954.90 Neff_c=4620.69 rel_diff_E=-7.31% log10_pmax_K=-11.17
+bin16_fire_rand_p68_amorphous: n=3538 K=2935 c_max=18 rel_diff_E=-6.30%
+bin16_fire_rand_p70: n=2048 K=1704 Chao1=9654.23 Neff_c=3516.99 rel_diff_E=-5.04%
+bin16_protocols_p68: wE_fire_rand=3.485662e-03 wE_rk4=3.472326e-03 wE_hs=3.177758e-03 wE_soft=3.295940e-03
+bin16_fire_vs_rk4_matched: 116/1024
+tamper_tests: 9/9 rejected
+  PASS (gz_byte_flip)
+  PASS (manifest_raw_sha256)
+  PASS (coord_energy_mismatch)
+  PASS (grad_unconverged)
+  PASS (hessian_unstable)
+  PASS (rigidity_nullity_4)
+  PASS (q6_mismatch)
+  PASS (summary_K_obs_mismatch)
+  PASS (step_conv_mismatch)
+VERDICT: PASS
